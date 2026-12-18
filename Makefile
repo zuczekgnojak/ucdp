@@ -13,11 +13,13 @@ UCDP_CONTAINER_NAME ?= ucdp
 UCDP_IMAGE_NAME ?= ucdp:24.04
 UCDP_IMAGE_USER_NAME ?= ucdp
 UCDP_IMAGE_USER_UID ?= $(shell id -u)
+UCDP_HOST_DOCKER_GID ?= $(shell getent group docker | cut -d: -f3)
 UCDP_CONTAINER_NAME ?= ucdp
 UCDP_CONTAINER_VOLUMES = \
 	-v $(UCDP_UE_DIR):/home/$(UCDP_IMAGE_USER_NAME)/workspace/UnrealEngine \
 	-v $(UCDP_PROJECTS_DIR):/home/$(UCDP_IMAGE_USER_NAME)/workspace/Projects \
-	-v $(UCDP_UE_CONFIG_DIR):/home/$(UCDP_IMAGE_USER_NAME)/.config
+	-v $(UCDP_UE_CONFIG_DIR):/home/$(UCDP_IMAGE_USER_NAME)/.config \
+	-v /var/run/docker.sock:/var/run/docker.sock
 
 UCDP_CONTAINER_CPUS   ?= 4
 UCDP_CONTAINER_MEMORY ?= 8g
@@ -25,6 +27,11 @@ UCDP_CONTAINER_LIMITS = \
 	--cpus=$(UCDP_CONTAINER_CPUS) \
 	--memory=$(UCDP_CONTAINER_MEMORY) \
 	--memory-swap=$(UCDP_CONTAINER_MEMORY)
+
+UCDP_CONTAINER_OPTIONS = \
+	--group-add $(UCDP_HOST_DOCKER_GID) \
+	$(UCDP_CONTAINER_LIMITS) \
+	$(UCDP_CONTAINER_VOLUMES)
 
 .PHONY: clone-ue
 clone-ue:
@@ -57,8 +64,7 @@ build-image:
 run:
 	docker run --rm -it \
 		--name $(UCDP_CONTAINER_NAME) \
-		$(UCDP_CONTAINER_LIMITS) \
-		$(UCDP_CONTAINER_VOLUMES) \
+		$(UCDP_CONTAINER_OPTIONS) \
 		$(UCDP_IMAGE_NAME)
 
 .PHONY: container-cmd
@@ -68,8 +74,7 @@ container-cmd:
 		exit 1; \
 	fi
 	docker run --rm -i \
-		$(UCDP_CONTAINER_LIMITS) \
-		$(UCDP_CONTAINER_VOLUMES) \
+		$(UCDP_CONTAINER_OPTIONS) \
 		$(UCDP_IMAGE_NAME) \
 		bash -c "$(CMD)"
 
