@@ -1,0 +1,37 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /app
+
+COPY Directory.Packages.props Directory.Packages.props
+COPY Engine/Binaries/DotNET/EpicGames.Perforce.Native/ Engine/Binaries/DotNET/EpicGames.Perforce.Native/
+COPY Engine/Source/Programs/Shared/ Engine/Source/Programs/Shared/
+COPY Engine/Source/Programs/Horde/* Engine/Source/Programs/Horde/
+COPY Engine/Source/Programs/Horde/Plugins/ Engine/Source/Programs/Horde/Plugins/
+COPY Engine/Source/Programs/Horde/HordeAgent/ Engine/Source/Programs/Horde/HordeAgent/
+
+RUN dotnet restore Engine/Source/Programs/Horde/HordeAgent/HordeAgent.csproj
+
+# Build the agent
+ARG msbuild_args
+RUN dotnet publish Engine/Source/Programs/Horde/HordeAgent/HordeAgent.csproj -c Release -o out $msbuild_args
+
+# Remove native libs not used on Linux x86_64
+RUN rm -rf /app/out/runtimes/osx* && \
+    rm -rf /app/out/runtimes/win* && \
+    rm -rf /app/out/runtimes/linux-arm* && \
+    rm -rf /app/out/runtimes/linux/native/libgrpc_csharp_ext.x86.so
+
+
+# Create the runtime image
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+
+# Install git and ca-certificates so the agent can sync repositories and connect over TLS
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/out/ ./
+RUN mkdir -p /app/Data
+
+ENTRYPOINT [ "dotnet", "HordeAgent.dll" ]

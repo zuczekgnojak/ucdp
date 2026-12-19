@@ -1,5 +1,7 @@
 FROM ubuntu:24.04
 
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
+
 ARG DEBIAN_FRONTEND=noninteractive
 ARG USER_NAME=ue
 ARG USER_UID=1000
@@ -43,5 +45,8 @@ RUN userdel -r ubuntu \
     && useradd -m -U --uid ${USER_UID} -s /bin/bash ${USER_NAME}
 
 USER ${USER_NAME}
-RUN mkdir -p ~/workspace/UnrealEngine ~/workspace/Projects
-WORKDIR /home/${USER_NAME}/workspace/UnrealEngine
+RUN mkdir -p ~/UnrealEngine ~/Projects
+
+ENV PATH="~/UnrealEngine/Engine/Binaries/ThirdParty/DotNet/10.0/linux-x64:${PATH}"
+
+WORKDIR /home/${USER_NAME}/UnrealEngine

@@ -1,0 +1,79 @@
+<?xml version='1.0' ?>
+<BuildGraph xmlns="http://www.epicgames.com/BuildGraph" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.epicgames.com/BuildGraph ../UnrealEngine/Engine/Build/Graph/Schema.xsd" >
+
+  <Option Name="AuxDir" DefaultValue="/home/ucdp/auxiliaries" Description="Source directory containing auxiliary files"/>
+  <Error Message="Missing required -set:AuxDir=&lt;path&gt; parameter" If="'$(AuxDir)' == ''"/>
+
+  <Property Name="IncludePaths">
+    Directory.*
+    Engine/*.props
+    Engine/*.targets
+    Engine/Source/*.props
+    Engine/Source/*.targets
+    Engine/Source/Programs/Directory.Build.*
+    Engine/Source/Programs/Shared/...
+    Engine/Source/Programs/AutomationTool/AutomationUtils/Matchers/...
+    Engine/Source/Programs/UnrealBuildTool/Matchers/...
+    Engine/Source/Programs/Horde/...
+    Engine/Binaries/DotNET/EpicGames.Perforce.Native/...
+  </Property>
+
+  <Property Name="ExcludePaths">
+    .../bin
+    .../bin/...
+    .../obj
+    .../obj/...
+    .../uatbin
+    .../uatbin/...
+    .../uatobj
+    .../uatobj/...
+    .../node_modules
+    .../node_modules/...
+    .../.vs
+    appsettings.Local.json
+  </Property>
+
+  <Agent Name="LinuxAgent" Type="Linux">
+
+    <Node Name="Prepare Files" Produces="#InputFiles;#UcdpFiles">
+      <Delete Files="$(RootDir)/.ucdp/..."/>
+      <Copy From="$(AuxDir)" Files="Dockerfile*;nginx.conf" To="$(RootDir)/.ucdp"/>
+      <Tag BaseDir="$(RootDir)/.ucdp" Files="..." With="#UcdpFiles"/>
+      <Tag
+        Files="$(IncludePaths)"
+        Except="$(ExcludePaths)"
+        With="#InputFiles"
+      />
+    </Node>
+
+    <Node Name="Build HordeServer" Requires="Prepare Files">
+      <Docker-Build
+        BaseDir="$(RootDir)"
+        Files="#InputFiles;#UcdpFiles"
+        Tag="horde-server"
+        DockerFile="$(RootDir)/.ucdp/Dockerfile.horde-server"
+      />
+    </Node>
+
+    <Node Name="Build HordeAgent" Requires="Prepare Files">
+      <Docker-Build
+        BaseDir="$(RootDir)"
+        Files="#InputFiles;#UcdpFiles"
+        Tag="horde-agent"
+        DockerFile="$(RootDir)/.ucdp/Dockerfile.horde-agent"
+      />
+    </Node>
+
+    <Node Name="Build HordeUI" Requires="Prepare Files">
+      <Docker-Build
+        BaseDir="$(RootDir)"
+        Files="#InputFiles;#UcdpFiles"
+        Tag="horde-ui"
+        DockerFile="$(RootDir)/.ucdp/Dockerfile.horde-ui"
+      />
+    </Node>
+  </Agent>
+
+  <Aggregate Name="Build All" Requires="Build HordeServer;Build HordeAgent;Build HordeUI"/>
+
+</BuildGraph>
